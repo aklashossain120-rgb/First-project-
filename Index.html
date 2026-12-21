@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sophia AI</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 15px;
+  background: #101321;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.app {
+  max-width: 650px;
+  margin: auto;
+}
+
+header {
+  text-align: center;
+  padding: 20px;
+}
+
+.avatar {
+  width: 110px;
+  height: 110px;
+  margin: auto;
+  border-radius: 50%;
+  background: linear-gradient(135deg,#9333ea,#06b6d4);
+  display: grid;
+  place-items: center;
+  font-size: 55px;
+  box-shadow: 0 0 30px #9333ea;
+}
+
+h1 { color: #c4b5fd; }
+
+#status {
+  color: #a5b4fc;
+  text-align: center;
+}
+
+#chat {
+  height: 55vh;
+  min-height: 300px;
+  overflow-y: auto;
+  padding: 15px;
+  background: #1c2235;
+  border-radius: 15px;
+  margin: 15px 0;
+}
+
+.message {
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  background: #4338ca;
+  margin-left: 35px;
+}
+
+.sophia {
+  background: #30394f;
+  margin-right: 35px;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #64748b;
+  background: #20283d;
+  color: white;
+  font-size: 16px;
+}
+
+button {
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #8b5cf6;
+  color: white;
+  font-weight: bold;
+}
+
+.voice {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header>
+  <div class="avatar">👩🏻</div>
+  <h1>Sophia AI</h1>
+  <p>Your Personal AI Assistant</p>
+  <div id="status">Sophia is ready</div>
+</header>
+
+<div id="chat">
+  <div class="message sophia">
+    হ্যালো! আমি Sophia। তোমাকে কীভাবে সাহায্য করতে পারি?
+  </div>
+</div>
+
+<div class="controls">
+  <input id="message" placeholder="এখানে লিখে কথা বলো...">
+  <button onclick="sendMessage()">Send</button>
+</div>
+
+<div class="voice">
+  <button onclick="startListening()">🎤 Speak</button>
+  <button onclick="stopListening()">⏹ Stop</button>
+</div>
+
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const statusText = document.getElementById("status");
+
+function addMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = /[\u0980-\u09FF]/.test(text) ? "bn-BD" : "en-US";
+  speech.rate = 0.95;
+  speech.pitch = 1.05;
+
+  speechSynthesis.speak(speech);
+}
+
+async function sendMessage() {
+  const message = input.value.trim();
+  if (!message) return;
+
+  addMessage(message, "user");
+  input.value = "";
+  statusText.textContent = "Sophia is thinking...";
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+
+    addMessage(data.reply, "sophia");
+    speak(data.reply);
+    statusText.textContent = "Sophia is ready";
+
+  } catch (error) {
+    addMessage(
+      "দুঃখিত, সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করো।",
+      "sophia"
+    );
+    statusText.textContent = "Connection error";
+    console.error(error);
+  }
+}
+
+input.addEventListener("keydown", function(event) {
+  if (event.key === "Enter") sendMessage();
+});
+
+let recognition = null;
+
+function startListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert("Voice Recognition-এর জন্য Chrome ব্যবহার করো।");
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = "bn-BD";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = function() {
+    statusText.textContent = "Sophia is listening...";
+  };
+
+  recognition.onresult = function(event) {
+    input.value = event.results[0][0].transcript;
+    sendMessage();
+  };
+
+  recognition.onerror = function() {
+    statusText.textContent = "Microphone error";
+  };
+
+  recognition.onend = function() {
+    if (statusText.textContent === "Sophia is listening...") {
+      statusText.textContent = "Sophia is ready";
+    }
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  if (recognition) recognition.stop();
+  speechSynthesis.cancel();
+  statusText.textContent = "Sophia stopped";
+}
+</script>
+
+</body>
+</html>
