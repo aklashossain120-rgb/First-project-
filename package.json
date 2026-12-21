@@ -1,0 +1,13 @@
+{
+  "name": "sophia-ai",
+  "version": "1.0.0",
+  "description": "Sophia AI Backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "express": "^4.21.2"
+  }
+}
